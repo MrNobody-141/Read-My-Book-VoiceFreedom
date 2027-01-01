@@ -13,7 +13,7 @@ import {
 import PerformanceScreen from '../screens/PerformanceScreen';
 import LibraryScreen from '../screens/LibraryScreen';
 import ReaderScreen from '../screens/ReaderScreen';
-import { pickAndImportPlainText } from '../features/library/importBook';
+import { pickAndImportBook } from '../features/library/importBook';
 import {
   addLocalBook,
   getBookSentences,
@@ -77,7 +77,7 @@ export default function AppNavigator() {
     setImporting(true);
     setImportError(null);
     try {
-      const result = await pickAndImportPlainText();
+      const result = await pickAndImportBook();
       if (!result) return;
 
       const bookSentences = activeResultSentences(result.text);

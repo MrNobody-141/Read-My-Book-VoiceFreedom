@@ -70,7 +70,7 @@ export default function LibraryScreen({
         <View style={styles.emptyBox}>
           <Text style={styles.emptyMark}>▤</Text>
           <Text style={styles.emptyTitle}>Your library is ready</Text>
-          <Text style={styles.emptyText}>Add an EPUB, TXT, Markdown, PDF or DOCX file from this device.</Text>
+          <Text style={styles.emptyText}>Add an EPUB, TXT, Markdown or DOCX file from this device. PDF support is being connected.</Text>
           <TouchableOpacity accessibilityRole="button" onPress={onAddBook} style={styles.emptyButton}>
             <Text style={styles.emptyButtonText}>Choose a book</Text>
           </TouchableOpacity>

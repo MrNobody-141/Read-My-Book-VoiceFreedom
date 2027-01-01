@@ -5,6 +5,7 @@ import {
   types,
 } from '@react-native-documents/picker';
 import { cleanMarkdownForSpeech, decodeTextBuffer, splitTextIntoSentences } from './textImport';
+import { extractDocxText, extractEpubText } from './archiveImport';
 import type { LocalBook, SupportedBookFormat } from './types';
 
 export type PickedBookResult = {
@@ -12,7 +13,14 @@ export type PickedBookResult = {
   text: string;
 };
 
-const MAX_IMPORT_BYTES = 12 * 1024 * 1024;
+const MAX_TEXT_IMPORT_BYTES = 12 * 1024 * 1024;
+const MAX_ARCHIVE_IMPORT_BYTES = 50 * 1024 * 1024;
+
+function maxImportBytes(format: SupportedBookFormat): number {
+  return format === 'epub' || format === 'docx'
+    ? MAX_ARCHIVE_IMPORT_BYTES
+    : MAX_TEXT_IMPORT_BYTES;
+}
 
 function formatFromName(name: string): SupportedBookFormat | null {
   const extension = name.split('.').pop()?.toLowerCase();
@@ -33,7 +41,7 @@ function createBookId(fileName: string, uri: string): string {
   return `book-${(hash < 0 ? -hash : hash).toString(36)}`;
 }
 
-export async function pickAndImportPlainText(): Promise<PickedBookResult | null> {
+export async function pickAndImportBook(): Promise<PickedBookResult | null> {
   if (Platform.OS !== 'android') {
     throw new Error('Local document import is currently available on Android only.');
   }
@@ -42,7 +50,12 @@ export async function pickAndImportPlainText(): Promise<PickedBookResult | null>
     const picked = await pick({
       mode: 'import',
       allowMultiSelection: false,
-      type: [types.plainText, 'text/markdown'],
+      type: [
+        types.plainText,
+        'text/markdown',
+        'application/epub+zip',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      ],
       allowVirtualFiles: false,
     });
 
@@ -51,16 +64,20 @@ export async function pickAndImportPlainText(): Promise<PickedBookResult | null>
     if (file.error) {
       throw new Error(file.error);
     }
-    if (file.size != null && file.size > MAX_IMPORT_BYTES) {
-      throw new Error('The selected file is larger than the 12 MB import limit.');
-    }
     const format = formatFromName(fileName);
 
-    if (format !== 'txt' && format !== 'md') {
-      if (format === 'epub' || format === 'pdf' || format === 'docx') {
-        throw new Error(`${format.toUpperCase()} extraction is still in development. TXT and Markdown are available now.`);
-      }
-      throw new Error('Choose a .txt or .md file for this version.');
+    if (!format) {
+      throw new Error('Choose a .txt, .md, .epub, or .docx file for this version.');
+    }
+
+    if (format === 'pdf') {
+      throw new Error('PDF text extraction is not connected yet. EPUB, TXT, Markdown, and DOCX are available now.');
+    }
+
+    const maxBytes = maxImportBytes(format);
+    const maxLabel = format === 'epub' || format === 'docx' ? '50 MB' : '12 MB';
+    if (file.size != null && file.size > maxBytes) {
+      throw new Error(`The selected file is larger than the ${maxLabel} import limit.`);
     }
 
     const copies = await keepLocalCopy({
@@ -79,18 +96,22 @@ export async function pickAndImportPlainText(): Promise<PickedBookResult | null>
     }
 
     const contentLength = Number(response.headers.get('content-length'));
-    if (Number.isFinite(contentLength) && contentLength > MAX_IMPORT_BYTES) {
-      throw new Error('The selected file is larger than the 12 MB import limit.');
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      throw new Error(`The selected file is larger than the ${maxLabel} import limit.`);
     }
 
     const buffer = await response.arrayBuffer();
-    if (buffer.byteLength > MAX_IMPORT_BYTES) {
-      throw new Error('The selected file is larger than the 12 MB import limit.');
+    if (buffer.byteLength > maxBytes) {
+      throw new Error(`The selected file is larger than the ${maxLabel} import limit.`);
     }
 
-    const decoded = format === 'md'
-      ? cleanMarkdownForSpeech(decodeTextBuffer(buffer))
-      : decodeTextBuffer(buffer);
+    const decoded = format === 'epub'
+      ? await extractEpubText(buffer)
+      : format === 'docx'
+        ? await extractDocxText(buffer)
+        : format === 'md'
+          ? cleanMarkdownForSpeech(decodeTextBuffer(buffer))
+          : decodeTextBuffer(buffer);
 
     const sentences = splitTextIntoSentences(decoded);
     if (sentences.length === 0) {
@@ -98,7 +119,7 @@ export async function pickAndImportPlainText(): Promise<PickedBookResult | null>
     }
 
     const now = Date.now();
-    const title = fileName.replace(/\.(txt|md|markdown)$/i, '').trim() || 'Untitled book';
+    const title = fileName.replace(/\.(txt|md|markdown|epub|docx|pdf)$/i, '').trim() || 'Untitled book';
 
     return {
       text: decoded,

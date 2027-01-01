@@ -2,7 +2,7 @@
 
 ## Current overall progress
 
-Approximately 55–58% complete.
+Approximately 58–61% complete.
 
 ## Latest milestone — local text import foundation
 
@@ -24,7 +24,10 @@ Completed:
 - Theme-matched Library screen with empty/loading/error states
 - Local book and sentence data types
 - Library navigation wired to the bottom bar
-- Android document-picker integration for TXT/Markdown import
+- Android document-picker integration for TXT, Markdown, EPUB, and DOCX import
+- Bounded EPUB container/OPF/spine extraction in chapter order
+- DOCX paragraph and table extraction
+- Format-specific import limits: 12 MB text, 50 MB EPUB/DOCX archives, and 12 MB extracted text
 - App-private local copy through the document picker
 - SQLite-backed local library store with an in-memory Jest/laptop fallback
 - Reader screen with virtualized sentence navigation and highlighted current sentence
@@ -38,16 +41,14 @@ Completed:
 - Debug signing keystore excluded from Git
 
 Verified locally:
-- Jest passes (3 suites, 7 tests)
+- Jest passes (4 suites, 10 tests)
 - TypeScript passes
 - ESLint passes
 - npm audit reports zero vulnerabilities
-- No new APK/Gradle build was run for the audit-fix pass; SQLite, picker import, native metrics, and release signing still need emulator/device validation.
+- No new APK/Gradle build was run for the audit-fix or archive-import passes; SQLite, picker import, EPUB/DOCX extraction, native metrics, and release signing still need emulator/device validation.
 
 Not yet completed:
-- EPUB extraction
-- PDF text-layer extraction
-- DOCX extraction
+- PDF text-layer extraction (native extractor selection pending)
 - Emulator/device validation of SQLite persistence and document import
 - Neutts Android runtime integration
 - Local voice clone creation and `.mtv` reuse
@@ -83,10 +84,8 @@ High-priority findings:
 
 ## Revised next milestone
 
-1. Add SQLite-backed library persistence and restart resume.
-2. Virtualize/paginate the Reader and fix book-switch state.
-3. Add a phone-accessible Performance Monitor entry.
-4. Correct interval CPU and true RSS reporting.
-5. Validate document import on an emulator/device, including oversized-file handling.
-6. Restrict release ABIs to the approved target set and configure proper release signing/minification.
-7. Integrate the official Neutts Android runtime with telemetry disabled.
+1. Select and integrate a validated Android-native PDF text-layer extractor.
+2. Validate SQLite, TXT/MD/EPUB/DOCX import, restart resume, and oversized-file handling on an emulator/device.
+3. Integrate the official Neutts Android runtime with telemetry disabled.
+4. Connect sentence synthesis, playback, highlighting, and bounded audio cache.
+5. Add consent-driven voice cloning and the reusable Voice Library.
