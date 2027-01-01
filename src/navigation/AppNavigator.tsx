@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View,
   Image,
 } from 'react-native';
@@ -18,6 +17,7 @@ import { pickAndImportPlainText } from '../features/library/importBook';
 import {
   addLocalBook,
   getBookSentences,
+  initializeLibraryStore,
   listLocalBooks,
   updateBookProgress,
 } from '../features/library/libraryStore';
@@ -48,13 +48,25 @@ type Tab = 'home' | 'library' | 'rewards' | 'settings' | 'performance';
 export default function AppNavigator() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
-  const [books, setBooks] = useState<LocalBook[]>(listLocalBooks());
+  const [books, setBooks] = useState<LocalBook[]>([]);
+  const [loadingBooks, setLoadingBooks] = useState(true);
   const [activeBook, setActiveBook] = useState<LocalBook | null>(null);
   const [activeSentences, setActiveSentences] = useState<BookSentence[]>([]);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
-  const { width } = useWindowDimensions();
-  const showHamburger = width >= 768;
+
+  const refreshBooks = useCallback(async () => {
+    await initializeLibraryStore();
+    setBooks(await listLocalBooks());
+  }, []);
+
+  useEffect(() => {
+    refreshBooks()
+      .catch((error: unknown) => {
+        setImportError(error instanceof Error ? error.message : 'The local library could not be opened.');
+      })
+      .finally(() => setLoadingBooks(false));
+  }, [refreshBooks]);
 
   const selectTab = (next: Tab) => {
     setTab(next);
@@ -69,8 +81,8 @@ export default function AppNavigator() {
       if (!result) return;
 
       const bookSentences = activeResultSentences(result.text);
-      addLocalBook(result.book, bookSentences);
-      setBooks(listLocalBooks());
+      await addLocalBook(result.book, bookSentences);
+      await refreshBooks();
       setActiveBook(result.book);
       setActiveSentences(bookSentences);
     } catch (error) {
@@ -80,9 +92,13 @@ export default function AppNavigator() {
     }
   };
 
-  const openBook = (book: LocalBook) => {
-    setActiveBook(book);
-    setActiveSentences(getBookSentences(book.id));
+  const openBook = async (book: LocalBook) => {
+    try {
+      setActiveBook(book);
+      setActiveSentences(await getBookSentences(book.id));
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'The book could not be opened.');
+    }
   };
 
   const closeReader = () => {
@@ -90,26 +106,28 @@ export default function AppNavigator() {
     setActiveSentences([]);
   };
 
-  const saveProgress = (sentenceIndex: number) => {
+  const saveProgress = useCallback(async (sentenceIndex: number) => {
     if (!activeBook) return;
-    updateBookProgress(activeBook.id, sentenceIndex);
-    setBooks(listLocalBooks());
-  };
+    setActiveBook((current) => current
+      ? { ...current, currentSentenceIndex: sentenceIndex }
+      : current);
+    await updateBookProgress(activeBook.id, sentenceIndex);
+    await refreshBooks();
+  }, [activeBook, refreshBooks]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
 
       <View style={styles.topbar}>
-        {showHamburger ? (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Open menu"
-            onPress={() => setMenuOpen(true)}
-            style={styles.hamburger}>
-            <Text style={styles.hamburgerText}>☰</Text>
-          </TouchableOpacity>
-        ) : <View style={styles.topSpacer} />}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Open menu"
+          accessibilityHint="Shows navigation and the performance monitor"
+          onPress={() => setMenuOpen(true)}
+          style={styles.hamburger}>
+          <Text style={styles.hamburgerText}>☰</Text>
+        </TouchableOpacity>
 
         <View style={styles.brand}>
           <Image source={require('../../assets/website/logo.png')} style={styles.logo} />
@@ -123,6 +141,7 @@ export default function AppNavigator() {
       <View style={styles.content}>
         {activeBook ? (
           <ReaderScreen
+            key={activeBook.id}
             book={activeBook}
             sentences={activeSentences}
             onClose={closeReader}
@@ -137,7 +156,11 @@ export default function AppNavigator() {
                 <View style={styles.heroCopy}>
                   <Text style={styles.eyebrow}>Today’s reading</Text>
                   <Text style={styles.heroTitle}>Find a quiet place for a good book.</Text>
-                  <TouchableOpacity accessibilityRole="button" style={styles.primaryButton}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Add a local book"
+                    onPress={() => { importBook().catch(() => undefined); }}
+                    style={styles.primaryButton}>
                     <Text style={styles.primaryButtonText}>Add a book</Text>
                   </TouchableOpacity>
                   <Text style={styles.heroNote}>Your books stay on this device.</Text>
@@ -152,7 +175,7 @@ export default function AppNavigator() {
             ) : tab === 'library' ? (
               <LibraryScreen
                 books={books}
-                loading={importing}
+                loading={importing || loadingBooks}
                 error={importError}
                 onAddBook={() => { importBook().catch(() => undefined); }}
                 onOpenBook={openBook}
@@ -174,8 +197,7 @@ export default function AppNavigator() {
         <BottomTab label="Settings" icon="⚙" active={tab === 'settings'} onPress={() => selectTab('settings')} />
       </View>
 
-      {showHamburger ? (
-        <Modal
+      <Modal
           visible={menuOpen}
           transparent
           animationType="fade"
@@ -206,8 +228,7 @@ export default function AppNavigator() {
               </TouchableOpacity>
             </Pressable>
           </Pressable>
-        </Modal>
-      ) : null}
+      </Modal>
     </SafeAreaView>
   );
 }

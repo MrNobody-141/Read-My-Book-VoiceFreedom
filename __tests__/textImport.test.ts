@@ -20,4 +20,20 @@ describe('textImport', () => {
   test('handles empty text safely', () => {
     expect(splitTextIntoSentences('   \n')).toEqual([]);
   });
+
+  test('does not split abbreviations or decimal numbers', () => {
+    const result = splitTextIntoSentences('Dr. Lee paid 3.50 solemnly. Then he left.');
+    expect(result.map((sentence) => sentence.text)).toEqual([
+      'Dr. Lee paid 3.50 solemnly.',
+      'Then he left.',
+    ]);
+  });
+
+  test('splits CJK sentences without requiring spaces', () => {
+    const result = splitTextIntoSentences('一つ目の文です。二つ目の文です！');
+    expect(result.map((sentence) => sentence.text)).toEqual([
+      '一つ目の文です。',
+      '二つ目の文です！',
+    ]);
+  });
 });

@@ -10,7 +10,6 @@ import android.os.Debug
 import android.os.Environment
 import android.os.StatFs
 import android.os.PowerManager
-import android.os.Process
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -22,6 +21,9 @@ import java.io.FileReader
 import kotlin.math.roundToInt
 
 class PerformanceMonitorModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+
+  private var lastProcessCpuTicks: Long = -1
+  private var lastSystemCpuTicks: Long = -1
 
   override fun getName(): String = "PerformanceMonitor"
 
@@ -35,7 +37,7 @@ class PerformanceMonitorModule(private val reactContext: ReactApplicationContext
       val appMemory = Debug.MemoryInfo()
       Debug.getMemoryInfo(appMemory)
 
-      val rssKb = appMemory.totalPss * 1024L
+      val rssKb = readRssKb()
       val pssKb = appMemory.totalPss
       val privateDirtyKb = appMemory.totalPrivateDirty
       val privateCleanKb = appMemory.totalPrivateClean
@@ -82,7 +84,7 @@ class PerformanceMonitorModule(private val reactContext: ReactApplicationContext
 
       val appRam = Arguments.createMap()
       appRam.putDouble("pssBytes", pssKb * 1024.0)
-      appRam.putDouble("rssBytes", rssKb.toDouble())
+      appRam.putDouble("rssBytes", rssKb * 1024.0)
       appRam.putDouble("privateDirtyBytes", privateDirtyKb * 1024.0)
       appRam.putDouble("privateCleanBytes", privateCleanKb * 1024.0)
       result.putMap("appRam", appRam)
@@ -134,12 +136,52 @@ class PerformanceMonitorModule(private val reactContext: ReactApplicationContext
 
   private fun readProcessCpuPercent(): Double {
     return try {
-      val ticks = getSystemJiffies()
-      val processTicks = readField("/proc/self/stat", 13) + readField("/proc/self/stat", 14)
-      val totalProcesses = readFirstLine("/proc/loadavg").split(" ").firstOrNull()?.toDoubleOrNull() ?: 0.0
-      if (ticks <= 0L) 0.0 else (processTicks.toDouble() * 100.0 / ticks.toDouble()).coerceIn(0.0, 100.0)
+      val systemTicks = getSystemJiffies()
+      val processTicks = readProcessCpuTicks()
+      val previousProcessTicks = lastProcessCpuTicks
+      val previousSystemTicks = lastSystemCpuTicks
+
+      lastProcessCpuTicks = processTicks
+      lastSystemCpuTicks = systemTicks
+
+      if (previousProcessTicks < 0 || previousSystemTicks < 0) return 0.0
+
+      val processDelta = processTicks - previousProcessTicks
+      val systemDelta = systemTicks - previousSystemTicks
+      if (processDelta < 0 || systemDelta <= 0) return 0.0
+
+      (processDelta.toDouble() * 100.0 / systemDelta.toDouble()).coerceIn(0.0, 100.0)
     } catch (_: Exception) {
       0.0
+    }
+  }
+
+  private fun readProcessCpuTicks(): Long {
+    val line = readFirstLine("/proc/self/stat")
+    val closingParen = line.lastIndexOf(')')
+    if (closingParen < 0) return 0L
+
+    // Fields after comm start with state. utime and stime are fields 14 and 15
+    // overall, which are indexes 11 and 12 in this remainder.
+    val fields = line.substring(closingParen + 1).trim().split(Regex("\\s+"))
+    val userTicks = fields.getOrNull(11)?.toLongOrNull() ?: 0L
+    val systemTicks = fields.getOrNull(12)?.toLongOrNull() ?: 0L
+    return userTicks + systemTicks
+  }
+
+  private fun readRssKb(): Long {
+    return try {
+      BufferedReader(FileReader("/proc/self/status")).use { reader ->
+        while (true) {
+          val line = reader.readLine() ?: break
+          if (line.startsWith("VmRSS:")) {
+            return line.split(Regex("\\s+")).getOrNull(1)?.toLongOrNull() ?: 0L
+          }
+        }
+        0L
+      }
+    } catch (_: Exception) {
+      0L
     }
   }
 
@@ -147,13 +189,6 @@ class PerformanceMonitorModule(private val reactContext: ReactApplicationContext
     val parts = readFirstLine("/proc/stat").split(Regex("\\s+")).filter { it.isNotBlank() }
     if (parts.size < 5) return 0L
     return parts.drop(1).take(8).sumOf { it.toLongOrNull() ?: 0L }
-  }
-
-  private fun readField(path: String, fieldIndex: Int): Long {
-    val line = readFirstLine(path)
-    val fields = line.split(Regex("\\s+"))
-    val zeroBasedIndex = fieldIndex - 1
-    return if (zeroBasedIndex in fields.indices) fields[zeroBasedIndex].toLongOrNull() ?: 0L else 0L
   }
 
   private fun readFirstLine(path: String): String {

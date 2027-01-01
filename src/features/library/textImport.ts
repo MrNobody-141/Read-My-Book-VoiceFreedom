@@ -39,6 +39,21 @@ export function cleanMarkdownForSpeech(markdown: string): string {
     .trim();
 }
 
+const ABBREVIATIONS = new Set([
+  'mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'vs', 'etc', 'e.g', 'i.e',
+]);
+
+const CJK_TERMINATORS = new Set(['。', '！', '？', '…']);
+const CLOSING_CHARACTERS = new Set(['"', "'", '”', '’', ')', ']', '}', '»']);
+
+function wordBefore(text: string, index: number): string {
+  let start = index;
+  while (start > 0 && /[A-Za-z.]/.test(text[start - 1])) {
+    start -= 1;
+  }
+  return text.slice(start, index).toLowerCase();
+}
+
 export function splitTextIntoSentences(
   text: string,
   limits: ImportLimits = DEFAULT_IMPORT_LIMITS,
@@ -49,13 +64,79 @@ export function splitTextIntoSentences(
     throw new Error(`Text exceeds the ${limits.maxCharacters}-character import limit.`);
   }
 
-  const segments = normalized
-    .replace(/\n{2,}/g, '\n')
-    .match(/[^.!?\n]+(?:[.!?]+(?=\s|$)|(?=$)|\n)/g) ?? [];
+  const segments: string[] = [];
+  let sentenceStart = 0;
+
+  const pushSegment = (end: number) => {
+    const segment = normalized.slice(sentenceStart, end).trim();
+    if (segment) segments.push(segment);
+    sentenceStart = end;
+  };
+
+  for (let index = 0; index < normalized.length; index += 1) {
+    const character = normalized[index];
+
+    // A blank line is a paragraph boundary even when the paragraph has no
+    // terminal punctuation. Single line breaks are left alone for wrapped text.
+    if (character === '\n' && normalized[index + 1] === '\n') {
+      pushSegment(index);
+      continue;
+    }
+
+    if (CJK_TERMINATORS.has(character)) {
+      let end = index + 1;
+      while (end < normalized.length && CLOSING_CHARACTERS.has(normalized[end])) {
+        end += 1;
+      }
+      pushSegment(end);
+      index = end - 1;
+      continue;
+    }
+
+    if (character !== '.' && character !== '!' && character !== '?') {
+      continue;
+    }
+
+    const previous = normalized[index - 1] ?? '';
+    const next = normalized[index + 1] ?? '';
+
+    // Decimal numbers such as 3.50 are not sentence boundaries.
+    if (character === '.' && /\d/.test(previous) && /\d/.test(next)) {
+      continue;
+    }
+
+    // Common abbreviations such as "Dr." are not sentence boundaries.
+    if (character === '.' && ABBREVIATIONS.has(wordBefore(normalized, index))) {
+      continue;
+    }
+
+    // Consume a run of terminal punctuation (for example "?!") as one boundary.
+    let end = index + 1;
+    while (
+      end < normalized.length &&
+      (normalized[end] === '.' || normalized[end] === '!' || normalized[end] === '?')
+    ) {
+      end += 1;
+    }
+
+    while (end < normalized.length && CLOSING_CHARACTERS.has(normalized[end])) {
+      end += 1;
+    }
+
+    const afterBoundary = normalized[end] ?? '';
+    if (!afterBoundary || /\s/.test(afterBoundary)) {
+      pushSegment(end);
+      index = end - 1;
+    }
+  }
+
+  if (sentenceStart < normalized.length) {
+    pushSegment(normalized.length);
+  }
 
   const sentences: ImportedSentence[] = [];
   for (const segment of segments) {
-    const clean = segment.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+    const clean = segment.replace(/\s+/g, ' ').trim();
     if (!clean) continue;
 
     const index = sentences.length;

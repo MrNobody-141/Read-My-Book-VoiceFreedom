@@ -57,7 +57,18 @@ react {
 /**
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
-def enableProguardInReleaseBuilds = false
+def enableProguardInReleaseBuilds = true
+
+def releaseKeystoreProperties = new Properties()
+def releaseKeystorePropertiesFile = rootProject.file('keystore.properties')
+if (releaseKeystorePropertiesFile.exists()) {
+    releaseKeystorePropertiesFile.withInputStream { releaseKeystoreProperties.load(it) }
+}
+
+def releaseStoreFile = System.getenv('ANDROID_RELEASE_KEYSTORE') ?: releaseKeystoreProperties['storeFile']
+def releaseStorePassword = System.getenv('ANDROID_RELEASE_STORE_PASSWORD') ?: releaseKeystoreProperties['storePassword']
+def releaseKeyAlias = System.getenv('ANDROID_RELEASE_KEY_ALIAS') ?: releaseKeystoreProperties['keyAlias']
+def releaseKeyPassword = System.getenv('ANDROID_RELEASE_KEY_PASSWORD') ?: releaseKeystoreProperties['keyPassword']
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -92,17 +103,29 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (releaseStoreFile) {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            if (releaseStoreFile) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            ndk {
+                abiFilters 'arm64-v8a'
+            }
         }
     }
 }

@@ -68,6 +68,7 @@ export default function PerformanceScreen() {
     let timer: ReturnType<typeof setInterval> | undefined;
 
     const start = () => {
+      if (timer) return;
       refresh().catch(() => undefined);
       timer = setInterval(() => {
         refresh().catch(() => undefined);
@@ -165,7 +166,7 @@ export default function PerformanceScreen() {
             <DetailRow label="PSS" value={formatBytes(snapshot.appRam.pssBytes)} />
             <DetailRow label="Private dirty" value={formatBytes(snapshot.appRam.privateDirtyBytes)} />
             <DetailRow label="Private clean" value={formatBytes(snapshot.appRam.privateCleanBytes)} />
-            <DetailRow label="Process RSS estimate" value={formatBytes(snapshot.appRam.rssBytes)} />
+            <DetailRow label="RSS" value={formatBytes(snapshot.appRam.rssBytes)} />
           </View>
 
           <View style={styles.detailsCard}>

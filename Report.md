@@ -2,7 +2,7 @@
 
 ## Current overall progress
 
-Approximately 52–55% complete.
+Approximately 55–58% complete.
 
 ## Latest milestone — local text import foundation
 
@@ -26,23 +26,29 @@ Completed:
 - Library navigation wired to the bottom bar
 - Android document-picker integration for TXT/Markdown import
 - App-private local copy through the document picker
-- In-memory local library store with SQLite-compatible interfaces
-- Reader screen with sentence navigation and highlighted current sentence
-- Reader progress persistence in the local library store
+- SQLite-backed local library store with an in-memory Jest/laptop fallback
+- Reader screen with virtualized sentence navigation and highlighted current sentence
+- Reader progress persistence in SQLite
+- Phone-accessible hamburger menu and Performance Monitor entry
+- Interval-based process CPU and true VmRSS-based app RSS reporting
+- Oversized-file rejection using picker metadata before import reading
+- Arm64-focused release packaging, environment/local release signing, minification, and resource shrinking configuration
+- Improved sentence segmentation for abbreviations, decimals, ellipses, closing quotes, and CJK terminators
 - Neutts Mini 1 model weights excluded from Git; official Neuphonic sources linked in `README.md`
 - Debug signing keystore excluded from Git
 
 Verified locally:
-- Jest passes
+- Jest passes (3 suites, 7 tests)
 - TypeScript passes
 - ESLint passes
 - npm audit reports zero vulnerabilities
+- No new APK/Gradle build was run for the audit-fix pass; SQLite, picker import, native metrics, and release signing still need emulator/device validation.
 
 Not yet completed:
 - EPUB extraction
 - PDF text-layer extraction
 - DOCX extraction
-- SQLite-backed library persistence (in-memory implementation active)
+- Emulator/device validation of SQLite persistence and document import
 - Neutts Android runtime integration
 - Local voice clone creation and `.mtv` reuse
 - Voice Library

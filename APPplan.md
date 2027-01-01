@@ -114,12 +114,13 @@ Voice quality is best when the voice recording language matches the text languag
 
 - React Native **0.89.1** scaffold and dependencies are installed at workspace root; website remains under `RMB/`.
 - Android Gradle config is set to min API 30, compile/target API 37 (current scaffold), and NDK 28.2; API36 and newer compatibility still requires real build/device validation.
-- Starter screen remains; website theme and mobile layouts have not yet been ported.
-- Root lint, starter test and TypeScript check pass; `npm audit` reports zero vulnerabilities.
+- Website-matched mobile shell, Library, Reader foundation, and Performance Monitor are implemented; Rewards/Settings remain placeholders.
+- TXT/Markdown import, sentence splitting, SQLite-backed library persistence (with laptop/Jest fallback), and reader progress are implemented in source; emulator/device validation is still pending.
+- Root lint, TypeScript, Jest, and `npm audit` pass; `npm audit` reports zero vulnerabilities.
 - **Model feasibility is now verified from official docs:** Neutts Mini 1 has an Android C/AAR runtime and local voice cloning; `.mtv` clones can be saved and reopened for later use.
 - The three model files were moved unchanged to the workspace root; matching SHA-256 hashes and sizes are in `model-assets.sha256.txt`. Model weights and `.mtv` voice files are ignored by Git.
-- **Still not built/tested here:** native AAR/JNI integration, Android APK, cloned-voice flow, nine-language flow and telemetry-disabled release.
-- Android SDK API 36 and platform 37.2, build-tools 37, NDK 28.2, CMake 3.31.6 and ADB are now installed. The app has not yet been built on the native toolchain.
+- **Still not built/tested here:** native Neutts AAR/JNI integration, current APK after the latest fixes, cloned-voice flow, nine-language flow, and telemetry-disabled release.
+- Android SDK API 36 and platform 37.2, build-tools 37, NDK 28.2, CMake 3.31.6 and ADB are installed. A previous debug build succeeded before the latest source fixes; no new APK was created for this fix pass.
 - RAM/thermal budgets are written above; no device profiling has been performed yet.
 
 ## Sources checked

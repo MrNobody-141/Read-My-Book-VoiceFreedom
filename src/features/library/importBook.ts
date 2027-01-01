@@ -12,6 +12,8 @@ export type PickedBookResult = {
   text: string;
 };
 
+const MAX_IMPORT_BYTES = 12 * 1024 * 1024;
+
 function formatFromName(name: string): SupportedBookFormat | null {
   const extension = name.split('.').pop()?.toLowerCase();
   if (extension === 'txt') return 'txt';
@@ -40,7 +42,7 @@ export async function pickAndImportPlainText(): Promise<PickedBookResult | null>
     const picked = await pick({
       mode: 'import',
       allowMultiSelection: false,
-      type: [types.plainText, 'text/markdown', 'application/octet-stream'],
+      type: [types.plainText, 'text/markdown'],
       allowVirtualFiles: false,
     });
 
@@ -48,6 +50,9 @@ export async function pickAndImportPlainText(): Promise<PickedBookResult | null>
     const fileName = file.name ?? 'Untitled.txt';
     if (file.error) {
       throw new Error(file.error);
+    }
+    if (file.size != null && file.size > MAX_IMPORT_BYTES) {
+      throw new Error('The selected file is larger than the 12 MB import limit.');
     }
     const format = formatFromName(fileName);
 
@@ -73,8 +78,13 @@ export async function pickAndImportPlainText(): Promise<PickedBookResult | null>
       throw new Error('The copied file could not be read.');
     }
 
+    const contentLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > MAX_IMPORT_BYTES) {
+      throw new Error('The selected file is larger than the 12 MB import limit.');
+    }
+
     const buffer = await response.arrayBuffer();
-    if (buffer.byteLength > 12 * 1024 * 1024) {
+    if (buffer.byteLength > MAX_IMPORT_BYTES) {
       throw new Error('The selected file is larger than the 12 MB import limit.');
     }
 
