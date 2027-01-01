@@ -43,9 +43,6 @@ Not yet completed:
 - PDF text-layer extraction
 - DOCX extraction
 - SQLite-backed library persistence (in-memory implementation active)
-- DOCX extraction
-- SQLite library persistence
-- Reader UI and sentence highlighting
 - Neutts Android runtime integration
 - Local voice clone creation and `.mtv` reuse
 - Voice Library
@@ -58,12 +55,32 @@ No APK is created or modified unless specifically approved.
 
 The last known native Android debug build state was successful before the current source changes. A new build will only occur after explicit user approval or when the remaining native integration requires validation.
 
-## Next milestone
+## Audit — 1 Jan 2027
 
-Library and Reader foundation:
-- Document picker integration
-- TXT/Markdown file import
-- Local library persistence
-- Local sample books
-- Reader screen with stable sentence navigation
-- Progress and restart resume
+Verified:
+- ESLint, TypeScript, Jest, and `npm audit` pass locally.
+- No `.gguf`, `.mtv`, debug keystore, or signing key is tracked.
+- Main and debug manifests omit `INTERNET`; cleartext traffic is disabled and backup is disabled.
+- Official Neutts sources are linked from `README.md`; model hashes are recorded in `model-assets.sha256.txt`.
+
+High-priority findings:
+- Library persistence is in-memory only; imported books, sentences, and progress are lost on restart until SQLite is implemented.
+- Reader renders every sentence in a `ScrollView`, which can cause memory and scrolling problems on large books.
+- Reader play/pause currently toggles local UI state only; Neutts synthesis and audio playback are not connected.
+- Performance Monitor is unreachable below 768 px because the hamburger/drawer is hidden on phone widths.
+- Performance Monitor CPU is a since-boot lifetime ratio, not current interval utilization; displayed RSS is derived from PSS.
+- Import checks the 12 MB limit after loading the full file into memory and reads the copied file through `fetch` without device validation.
+- Release build still uses the debug signing config, minification is controlled by a false flag, and all four React Native ABIs are enabled instead of the planned arm64 focus.
+- Sentence splitting is primarily punctuation/whitespace based and needs language-specific validation for all nine supported languages.
+- Test coverage is shallow: two Jest suites and four tests; native module, picker import, store, and reader flows are not covered.
+- Repository hygiene needs cleanup: the first remote commit history contains the temporary 39.6 MB `head.zip` (removed in the next commit), `ios/` scaffold files are present despite the Android-only plan, and documentation sections are stale.
+
+## Revised next milestone
+
+1. Add SQLite-backed library persistence and restart resume.
+2. Virtualize/paginate the Reader and fix book-switch state.
+3. Add a phone-accessible Performance Monitor entry.
+4. Correct interval CPU and true RSS reporting.
+5. Validate document import on an emulator/device, including oversized-file handling.
+6. Restrict release ABIs to the approved target set and configure proper release signing/minification.
+7. Integrate the official Neutts Android runtime with telemetry disabled.
